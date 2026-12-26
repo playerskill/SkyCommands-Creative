@@ -1,0 +1,21 @@
+name: SkyCommands
+main: ru.player_skill.skycommands.SkyCommandsPlugin
+version: 1.0.0
+description: Плагин для собственных команд SkyGame, версия под Лобби
+author: Alice AI под руководством PlayeR_SkiLL
+
+commands:
+  skycommands:
+    description: Информация о SkyCommands
+    usage: /skycommands
+  rep:
+    description: Блокировка/разблокировка репортов для игрока
+    usage: /rep block|unblock <Ник> <время>
+
+permissions:
+  skycommands.admin:
+    description: Перезагрузка конфига через /skycommands reload
+    default: op
+  skycommands.rep:
+    description: Доступ к команде /rep
+    default: false
