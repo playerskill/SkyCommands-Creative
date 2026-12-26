@@ -17,13 +17,16 @@ import java.util.List;
  * Если команда зарегистрирована и включена — отменяем событие и исполняем.
  * Если выключена — не трогаем: команда уходит в другие плагины как раньше.
  *
+ * На 1.20.4 событие работает без изменений, рефлексия и CommandMap
+ * здесь не нужны — перехват идёт через событие, а не через регистрацию.
+ *
  * Реестр один на весь плагин: новые команды добавляются
  * одной строкой registry.register(...) в onEnable, без правок этого файла.
  */
 public final class CommandRegistry implements Listener {
 
     private final SkyCommandsPlugin plugin;
-    private final List<SkyCommand> commands = new ArrayList<SkyCommand>();
+    private final List<SkyCommand> commands = new ArrayList<>();
 
     public CommandRegistry(SkyCommandsPlugin plugin) {
         this.plugin = plugin;
@@ -61,17 +64,17 @@ public final class CommandRegistry implements Listener {
             return;
         }
 
-        String body = message.substring(1);
-        String name;
-        String[] args;
-        int spaceIndex = body.indexOf(' ');
-        if (spaceIndex == -1) {
-            name = body;
-            args = new String[0];
-        } else {
-            name = body.substring(0, spaceIndex);
-            args = body.substring(spaceIndex + 1).split(" ");
+        // Режем ввод по любому количеству пробелов — заодно исчезают
+        // пустые аргументы от двойных пробелов и хвостового пробела.
+        String body = message.substring(1).trim();
+        if (body.isEmpty()) {
+            return;
         }
+
+        String[] parts = body.split("\\s+");
+        String name = parts[0];
+        String[] args = new String[parts.length - 1];
+        System.arraycopy(parts, 1, args, 0, args.length);
 
         for (SkyCommand command : commands) {
             if (!command.matches(name)) {
