@@ -8,8 +8,9 @@ import org.bukkit.entity.Player;
 import ru.player_skill.skycommands.SkyCommandsPlugin;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.logging.Logger;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,17 +51,12 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
     private static final Pattern TIME_PATTERN = Pattern.compile("^(\\d+)([smhdwy])?$", Pattern.CASE_INSENSITIVE);
 
     /** Подсказки времени для третьего аргумента block и unblock. */
-    private static final String[] TIME_SUGGESTIONS = {
-            "30s", "10m", "1h", "1d", "1w", "1y"
-    };
+    private static final List<String> TIME_SUGGESTIONS = List.of("30s", "10m", "1h", "1d", "1w", "1y");
 
     private static final String SECTION = "commands.rep";
 
-    private final SkyCommandsPlugin plugin;
-
     public ReportsCommand(SkyCommandsPlugin plugin) {
         super(plugin, "rep");
-        this.plugin = plugin;
     }
 
     /**
@@ -82,16 +78,16 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
 
     @Override
     public void execute(Player sender, String[] args) {
-        // Чистим аргументы: реестр режет ввод по одному пробелу, и
-        // лишний пробел в конце или двойные пробелы дают пустые элементы.
-        // Без этой очистки "/rep unblock Nick " ломается на 3 аргумента.
-        List<String> clean = new ArrayList<String>();
+        // Чистим аргументы от пустых и пробельных элементов.
+        // (Реестр уже режет по \\s+, но подстраховка не мешает —
+        // метод может быть вызван и напрямую.)
+        List<String> clean = new ArrayList<>();
         for (String arg : args) {
             if (arg != null && !arg.trim().isEmpty()) {
                 clean.add(arg.trim());
             }
         }
-        args = clean.toArray(new String[clean.size()]);
+        args = clean.toArray(new String[0]);
 
         FileConfiguration config = plugin.getConfig();
 
@@ -100,61 +96,59 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
             return;
         }
 
-        String sub = args[0].toLowerCase();
+        String sub = args[0].toLowerCase(Locale.ROOT);
 
-        if (sub.equals("block")) {
-            // Строгий режим: ровно 3 аргумента
-            if (args.length != 3) {
-                sendUsage(sender);
-                return;
-            }
+        switch (sub) {
+            case "block" -> {
+                // Строгий режим: ровно 3 аргумента
+                if (args.length != 3) {
+                    sendUsage(sender);
+                    return;
+                }
 
-            long seconds = parseTimeToSeconds(args[2]);
-            if (seconds <= 0L) {
-                // Абракадабра вместо 1m/2d/1y — выводим сообщение с тем, что ввёл игрок
-                String msg = config.getString(SECTION + ".invalid-time", "&cНеверное время: %input%.")
-                        .replace("%input%", args[2]);
-                sender.sendMessage(plugin.format(msg));
-                return;
-            }
-
-            dispatchConfigCommands(sender,
-                    new String[] { SECTION + ".block-command", SECTION + ".block-command-2" },
-                    args[1], String.valueOf(seconds));
-            return;
-        }
-
-        if (sub.equals("unblock")) {
-            // Терпимый режим: нужен ник, время опционально, лишнее игнорируем
-            if (args.length < 2) {
-                sendUsage(sender);
-                return;
-            }
-
-            String timeSeconds = null;
-
-            // Время указано явно — проверяем его тем же парсером.
-            // Если игрок написал время с ошибкой, сообщаем об этом
-            // и команду не выполняем: подставлять мусор в конфиг-команды нельзя.
-            if (args.length >= 3) {
                 long seconds = parseTimeToSeconds(args[2]);
                 if (seconds <= 0L) {
+                    // Абракадабра вместо 1m/2d/1y — выводим сообщение с тем, что ввёл игрок
                     String msg = config.getString(SECTION + ".invalid-time", "&cНеверное время: %input%.")
                             .replace("%input%", args[2]);
                     sender.sendMessage(plugin.format(msg));
                     return;
                 }
-                timeSeconds = String.valueOf(seconds);
+
+                dispatchConfigCommands(sender,
+                        List.of(SECTION + ".block-command", SECTION + ".block-command-2"),
+                        args[1], String.valueOf(seconds));
             }
+            case "unblock" -> {
+                // Терпимый режим: нужен ник, время опционально, лишнее игнорируем
+                if (args.length < 2) {
+                    sendUsage(sender);
+                    return;
+                }
 
-            dispatchConfigCommands(sender,
-                    new String[] { SECTION + ".unblock-command", SECTION + ".unblock-command-2" },
-                    args[1], timeSeconds);
-            return;
+                String timeSeconds = null;
+
+                // Время указано явно — проверяем его тем же парсером.
+                // Если игрок написал время с ошибкой, сообщаем об этом
+                // и команду не выполняем: подставлять мусор в конфиг-команды нельзя.
+                if (args.length >= 3) {
+                    long seconds = parseTimeToSeconds(args[2]);
+                    if (seconds <= 0L) {
+                        String msg = config.getString(SECTION + ".invalid-time", "&cНеверное время: %input%.")
+                                .replace("%input%", args[2]);
+                        sender.sendMessage(plugin.format(msg));
+                        return;
+                    }
+                    timeSeconds = String.valueOf(seconds);
+                }
+
+                dispatchConfigCommands(sender,
+                        List.of(SECTION + ".unblock-command", SECTION + ".unblock-command-2"),
+                        args[1], timeSeconds);
+            }
+            // Неизвестная подкоманда — тоже неправильное написание команды
+            default -> sendUsage(sender);
         }
-
-        // Неизвестная подкоманда — тоже неправильное написание команды
-        sendUsage(sender);
     }
 
     /**
@@ -169,8 +163,8 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
                                       org.bukkit.command.Command command,
                                       String alias, String[] args) {
         if (args.length == 1) {
-            String prefix = args[0].toLowerCase();
-            List<String> result = new ArrayList<String>();
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            List<String> result = new ArrayList<>();
             if ("block".startsWith(prefix)) {
                 result.add("block");
             }
@@ -182,10 +176,10 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
 
         if (args.length == 2) {
             // Игроки онлайн, подходящие под введённый префикс
-            String prefix = args[1].toLowerCase();
-            List<String> result = new ArrayList<String>();
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> result = new ArrayList<>();
             for (Player online : Bukkit.getOnlinePlayers()) {
-                if (online.getName().toLowerCase().startsWith(prefix)) {
+                if (online.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
                     result.add(online.getName());
                 }
             }
@@ -193,8 +187,8 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
         }
 
         if (args.length == 3 && (args[0].equalsIgnoreCase("block") || args[0].equalsIgnoreCase("unblock"))) {
-            String prefix = args[2].toLowerCase();
-            List<String> result = new ArrayList<String>();
+            String prefix = args[2].toLowerCase(Locale.ROOT);
+            List<String> result = new ArrayList<>();
             for (String suggestion : TIME_SUGGESTIONS) {
                 if (suggestion.startsWith(prefix)) {
                     result.add(suggestion);
@@ -204,7 +198,7 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
         }
 
         // Четвёртый аргумент и дальше — подсказок нет
-        return new ArrayList<String>();
+        return List.of();
     }
 
     private void sendUsage(Player sender) {
@@ -238,15 +232,16 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
             return value; // без единицы — считаем секундами
         }
 
-        switch (unit.toLowerCase()) {
-            case "s": return value;
-            case "m": return value * 60L;
-            case "h": return value * 3600L;
-            case "d": return value * 86400L;
-            case "w": return value * 604800L;
-            case "y": return value * 31536000L; // 365 дней
-            default:  return -1L;
-        }
+        // Java 17: switch-выражение со стрелками — результат напрямую из case
+        return switch (unit.toLowerCase(Locale.ROOT)) {
+            case "s" -> value;
+            case "m" -> value * 60L;
+            case "h" -> value * 3600L;
+            case "d" -> value * 86400L;
+            case "w" -> value * 604800L;
+            case "y" -> value * 31536000L; // 365 дней
+            default -> -1L;
+        };
     }
 
     /**
@@ -256,16 +251,13 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
      * timeSeconds может быть null (unblock без времени) — тогда %time%
      * заменяется пустой строкой, чтобы сырой плейсхолдер не уехал в команду.
      *
-     * configPaths[0] — основная команда: если её нет в конфиге, пишем warning в лог,
-     * игроку ничего не выводится.
+     * configPaths[0] — основная команда: если её нет в конфиге, пишем warning в лог.
      * configPaths[1] — дополнительная команда: если её нет или она пустая,
      * молча пропускаем — это нормальная ситуация для старых конфигов.
      */
-    private void dispatchConfigCommands(Player sender, String[] configPaths, String player, String timeSeconds) {
-        Logger log = plugin.getLogger();
-
-        for (int i = 0; i < configPaths.length; i++) {
-            String path = configPaths[i];
+    private void dispatchConfigCommands(Player sender, List<String> configPaths, String player, String timeSeconds) {
+        for (int i = 0; i < configPaths.size(); i++) {
+            String path = configPaths.get(i);
             String template = plugin.getConfig().getString(path);
 
             // Дополнительная команда необязательна: нет в конфиге или пустая — пропускаем
@@ -274,7 +266,7 @@ public class ReportsCommand extends SkyCommand implements TabCompleter {
             }
 
             if (template == null || template.trim().isEmpty()) {
-                log.warning("Не задана команда в конфиге: " + path);
+                plugin.getLogger().warning("Не задана команда в конфиге: " + path);
                 continue;
             }
 
