@@ -1,8 +1,9 @@
 name: SkyCommands
 main: ru.player_skill.skycommands.SkyCommandsPlugin
 version: 1.0.0
-description: Плагин для собственных команд SkyGame, версия под Лобби
+description: Плагин для собственных команд SkyGame, версия под Креатив
 author: Alice AI под руководством PlayeR_SkiLL
+api-version: '1.20'
 
 commands:
   skycommands:
