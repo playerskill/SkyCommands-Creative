@@ -6,7 +6,6 @@ import org.bukkit.entity.Player;
 import ru.player_skill.skycommands.SkyCommandsPlugin;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public abstract class SkyCommand {
@@ -17,7 +16,7 @@ public abstract class SkyCommand {
 
     private volatile boolean enabled = true;
     private volatile String permission = "";
-    // Было errorMessage, теперь permissionRequired
+    // Кастомное сообщение при отсутствии прав (permission-required в конфиге)
     private volatile String permissionRequired = null;
 
     protected SkyCommand(SkyCommandsPlugin plugin, String name, String... aliases) {
@@ -30,15 +29,11 @@ public abstract class SkyCommand {
     }
 
     public boolean matches(String commandName) {
-        if (name.equals(commandName.toLowerCase())) {
+        String lowered = commandName.toLowerCase();
+        if (name.equals(lowered)) {
             return true;
         }
-        for (String alias : aliases) {
-            if (alias.equals(commandName.toLowerCase())) {
-                return true;
-            }
-        }
-        return false;
+        return aliases.contains(lowered);
     }
 
     public final void reload() {
@@ -46,7 +41,7 @@ public abstract class SkyCommand {
         enabled = plugin.getConfig().getBoolean(base + ".enabled", true);
         permission = plugin.getConfig().getString(base + ".permission", defaultPermission());
 
-        // Читаем permission-required вместо error-message
+        // Читаем permission-required; пустая строка или отсутствие — считаем не заданным
         String req = plugin.getConfig().getString(base + ".permission-required", null);
         permissionRequired = (req != null && !req.trim().isEmpty()) ? req : null;
 
@@ -69,7 +64,6 @@ public abstract class SkyCommand {
         return permission == null || permission.isEmpty() || player.hasPermission(permission);
     }
 
-    // Теперь метод называется sendPermissionError, но логика та же
     public void sendPermissionError(Player player) {
         String text;
         if (permissionRequired != null) {
@@ -78,8 +72,7 @@ public abstract class SkyCommand {
             text = plugin.getConfig().getString("messages.no-permission",
                     "&cУ вас нет прав для выполнения этой команды.");
         }
-        // Префикс больше не приклеивается автоматически —
-        // он подставляется плейсхолдером %prefix% внутри самого текста.
+        // Префикс подставляется плейсхолдером %prefix% внутри самого текста.
         player.sendMessage(plugin.format(text));
     }
 
